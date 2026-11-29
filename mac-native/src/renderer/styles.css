@@ -1504,3 +1504,16 @@ h2 {
   border: 4px solid transparent;
   background-clip: content-box;
 }
+
+/* Controls for the speaker the Pi plays on (Jarvis) */
+#devices-popup .speaker-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 12px 10px;
+}
+#devices-popup .speaker-controls .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

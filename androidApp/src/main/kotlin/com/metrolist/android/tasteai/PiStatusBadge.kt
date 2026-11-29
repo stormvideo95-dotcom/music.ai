@@ -6,7 +6,9 @@
 package com.metrolist.android.tasteai
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -69,16 +71,17 @@ fun PiStatusBadge(
 ) {
     val state by TasteAiStatus.state.collectAsState()
     if (state == PiState.OFF) return
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PiStatusDot(state)
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = piStateLabel(state),
-            style = MaterialTheme.typography.labelMedium,
-            color = textColor.copy(alpha = 0.8f),
-        )
+    Column(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PiStatusDot(state)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = piStateLabel(state),
+                style = MaterialTheme.typography.labelMedium,
+                color = textColor.copy(alpha = 0.8f),
+            )
+        }
+        // While the Pi plays on a speaker, the buttons here control the speaker.
+        SpeakerControls(textColor = textColor, modifier = Modifier.padding(top = 4.dp))
     }
 }

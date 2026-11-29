@@ -28,6 +28,12 @@ except Exception as _exc:  # pragma: no cover
     web = None
     print(f"[web] web app disabled: {_exc}", flush=True)
 
+try:
+    import cast  # plays a queue on Google Cast speakers (Jarvis); optional
+except Exception as _exc:  # pragma: no cover
+    cast = None
+    print(f"[cast] speaker playback disabled: {_exc}", flush=True)
+
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
 HALF_LIFE_DAYS = float(os.environ.get("HALF_LIFE_DAYS", "14"))
@@ -670,7 +676,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition("?")
         params = dict(p.split("=", 1) for p in query.split("&") if "=" in p)
+        if cast is not None:
+            cast.note_pi_host(self.headers.get("Host"))
         if web is not None and web.handle_get(self, path, params):
+            return
+        if path == "/cast/state":
+            if self._device():
+                self._send(200, {"session": cast.state() if cast else None, "devices": cast.list_devices() if cast else []})
             return
         if path == "/pair/status":
             self._send(200, pair_status(params.get("pairId", "")))
@@ -718,7 +730,11 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self._send(400, {"error": "bad json"})
             return
-        if self.path == "/events":
+        if cast is not None:
+            cast.note_pi_host(self.headers.get("Host"))
+        if self.path.startswith("/cast/"):
+            self._cast_post(data)
+        elif self.path == "/events":
             self._send(200, {"added": add_events(data.get("events") or [])})
         elif self.path == "/rank":
             ids = rank(data.get("candidates") or [], data.get("recent") or [], int(data.get("count") or 10))
@@ -757,8 +773,48 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": "not found"})
 
+    def _cast_post(self, data):
+        if not self._device():
+            return
+        if cast is None:
+            self._send(503, {"error": "speaker playback is not available on this Pi"})
+            return
+        try:
+            if self.path == "/cast/devices":
+                cast.remember_devices(data.get("devices") or [])
+                self._send(200, {"devices": cast.list_devices()})
+            elif self.path == "/cast/play":
+                self._send(200, {"session": cast.play(data)})
+            elif self.path == "/cast/control":
+                self._send(200, {"session": cast.control(data)})
+            else:
+                self._send(404, {"error": "not found"})
+        except ValueError as exc:
+            self._send(400, {"error": str(exc)})
+        except Exception as exc:
+            print(f"[cast] {self.path} failed: {exc}", flush=True)
+            self._send(502, {"error": f"could not reach the speaker: {str(exc)[:200]}"})
+
     def log_message(self, fmt, *args):
         pass
+
+
+def cast_continue(last_track, recent_ids):
+    """Smart continue on a speaker: YouTube Music's radio for the last song, ordered by taste."""
+    if web is None:
+        return []
+    candidates = web.upnext(last_track["id"])
+    ids = rank(candidates, recent_ids, 15)
+    by_id = {t["id"]: t for t in candidates}
+    return [
+        {"id": t["id"], "title": t["title"], "artists": t["artists"], "album": t.get("album"),
+         "duration": t.get("duration") or 0, "thumbnail": t.get("thumb")}
+        for t in (by_id[i] for i in ids if i in by_id)
+    ]
+
+
+def cast_event(kind, track, listened_ms):
+    add_events([{"type": kind, "track": track, "ts": int(time.time() * 1000), "listenedMs": listened_ms}])
 
 
 def main():
@@ -771,6 +827,10 @@ def main():
     print(f"Music AI taste server on port {PORT}", flush=True)
     if web is not None:
         web.start_background()
+    if cast is not None:
+        cast.song_file = web.song_file if web is not None else None
+        cast.extend_queue = cast_continue
+        cast.report_event = cast_event
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
 
 

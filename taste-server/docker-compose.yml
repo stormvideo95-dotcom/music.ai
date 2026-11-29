@@ -13,6 +13,8 @@ services:
       - HALF_LIFE_DAYS=14
       - POT_URL=http://music-ai-token:4416
       - INSTRUCTIONS=/app/instructions.json
+      # Speakers (Jarvis) fetch songs from the Pi. Normally learned automatically; set it if a speaker stays silent:
+      # - CAST_BASE_URL=http://192.168.1.20:8765
 
   # Dad's own taste AI + the iPhone web app (open http://<pi>:8766 on the iPhone)
   music-ai-dad:

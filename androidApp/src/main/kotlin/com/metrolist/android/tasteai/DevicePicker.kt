@@ -46,9 +46,15 @@ import com.metrolist.shared.generated.resources.musicai_play_on_offline
 import com.metrolist.shared.generated.resources.musicai_play_on_online
 import com.metrolist.shared.generated.resources.musicai_play_on_paused
 import com.metrolist.shared.generated.resources.musicai_play_on_playing
+import com.metrolist.shared.generated.resources.musicai_speaker_desc
+import com.metrolist.shared.generated.resources.musicai_speaker_failed
+import com.metrolist.shared.generated.resources.musicai_speaker_playing_on
+import com.metrolist.shared.generated.resources.musicai_speakers
+import com.metrolist.shared.generated.resources.musicai_speakers_hint
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -56,14 +62,18 @@ fun MusicAiDevicesSection(onDismiss: () -> Unit) {
     val sync = MusicAi.deviceSync.collectAsState().value ?: return
     if (!Settings.shared.tasteAiEnabled || Settings.shared.tasteAiUrl.isBlank()) return
     val devices by sync.devices.collectAsState()
+    val speakers by sync.speakers.collectAsState()
+    val speakerSession by sync.speakerSession.collectAsState()
     val paired = Settings.shared.tasteAiDeviceToken.isNotBlank()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val failedText = stringResource(Res.string.musicai_play_on_failed)
+    val speakerDesc = stringResource(Res.string.musicai_speaker_desc)
 
     LaunchedEffect(paired) {
         while (true) {
             sync.refreshDevices()
+            sync.refreshSpeakers()
             delay(5_000)
         }
     }
@@ -83,6 +93,45 @@ fun MusicAiDevicesSection(onDismiss: () -> Unit) {
             others.isEmpty() -> Hint(stringResource(Res.string.musicai_play_on_no_devices))
         }
         if (paired) {
+            speakerSession?.let {
+                SpeakerControls(
+                    textColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    showTakeBack = true,
+                    onTakenBack = onDismiss,
+                )
+            }
+            Text(
+                text = stringResource(Res.string.musicai_speakers),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp, top = 8.dp),
+            )
+            if (speakers.isEmpty()) Hint(stringResource(Res.string.musicai_speakers_hint))
+            speakers.forEach { speaker ->
+                DeviceRow(
+                    icon = R.drawable.musicai_speaker,
+                    name = speaker.name,
+                    subtitle =
+                        if (speakerSession?.device == speaker.name) {
+                            stringResource(Res.string.musicai_speaker_playing_on, speaker.name)
+                        } else {
+                            speakerDesc
+                        },
+                    enabled = true,
+                    onClick = {
+                        scope.launch {
+                            val error = sync.playOnSpeaker(speaker)
+                            if (error == null) {
+                                onDismiss()
+                            } else {
+                                Toast.makeText(context, getString(Res.string.musicai_speaker_failed, error), Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    trailing = null,
+                )
+            }
             others.forEach { device ->
                 val track = device.state.track
                 val subtitle =

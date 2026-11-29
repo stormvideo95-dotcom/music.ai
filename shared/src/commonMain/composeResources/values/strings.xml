@@ -5579,6 +5579,17 @@
     <string name="musicai_pair_code">Pairing code</string>
     <string name="musicai_pair_added">Device added!</string>
     <string name="musicai_pair_wrong_code">Wrong or expired code</string>
+    <string name="musicai_speakers">Speakers, played by your Pi</string>
+    <string name="musicai_speakers_hint">Open this list at home so your phone can find your Nest and Chromecast speakers for the Pi.</string>
+    <string name="musicai_speaker_desc">Your Pi plays your queue here, also when this phone is off</string>
+    <string name="musicai_speaker_playing_on">Playing on %1$s</string>
+    <string name="musicai_speaker_failed">Could not start on the speaker. %1$s</string>
+    <string name="musicai_speaker_play_here">Play here</string>
+    <string name="musicai_speaker_stop">Stop</string>
+    <string name="musicai_previous">Previous song</string>
+    <string name="musicai_next">Next song</string>
+    <string name="musicai_pause">Pause</string>
+    <string name="musicai_play">Play</string>
     <string name="musicai_ok">OK</string>
     <string name="musicai_cancel">Cancel</string>
 </resources>

@@ -132,6 +132,7 @@ const ICON_PLAY = ms('play_arrow', true);
 const ICON_SHUFFLE = ms('shuffle');
 const ICON_LAPTOP = ms('laptop_mac');
 const ICON_PHONE = ms('smartphone');
+const ICON_SPEAKER = ms('speaker');
 
 import {
   Hct,
@@ -220,18 +221,21 @@ const player = {
   },
 
   toggle() {
+    if (speaker.session) return speaker.control(speaker.session.playing ? 'pause' : 'resume');
     if (!this.current) return;
     if (audio.paused) void audio.play();
     else audio.pause();
   },
 
   next(auto = false) {
+    if (speaker.session && !auto) return speaker.control('next');
     if (this.repeat && auto && this.current) return this.load(this.index);
     if (this.index + 1 < this.queue.length) return this.load(this.index + 1);
     if (auto) audio.pause();
   },
 
   prev() {
+    if (speaker.session) return speaker.control('previous');
     if (audio.currentTime > 4 || this.index === 0) {
       audio.currentTime = 0;
       return;
@@ -742,9 +746,66 @@ api.on('pi:command', (command) => {
 
 function renderPiStatus() {
   for (const el of [$('#pi-dot'), $('#p-devices-dot')]) el.dataset.status = piStatus;
-  $('#pi-label').textContent =
-    piStatus === 'online' ? 'Pi connected' : piStatus === 'offline' ? 'Pi offline' : 'Pi not set up';
+  $('#pi-label').textContent = speaker.session
+    ? `Playing on ${speaker.session.device}`
+    : piStatus === 'online' ? 'Pi connected' : piStatus === 'offline' ? 'Pi offline' : 'Pi not set up';
 }
+
+// ----- Speakers the Pi plays on by itself (Jarvis). While one plays, the play/next/previous
+// buttons control the speaker, and "next" is always the next song of your queue.
+const speaker = {
+  session: null,
+  devices: [],
+  timer: null,
+
+  async refresh() {
+    const data = config.paired ? await api.invoke('cast:state').catch(() => null) : null;
+    this.devices = data?.devices ?? [];
+    this.session = data?.session ?? null;
+    this.schedule();
+    renderPiStatus();
+    return data;
+  },
+
+  schedule() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.refresh(), this.session ? 3000 : 60_000);
+  },
+
+  async control(action, extra) {
+    const data = await api.invoke('cast:control', action, extra).catch(() => null);
+    if (!data) toast("Couldn't reach your Pi");
+    else this.session = data.session ?? null;
+    renderPiStatus();
+    if (!popup.classList.contains('hidden')) void renderDevices();
+  },
+
+  async playOn(device) {
+    const t = player.current;
+    if (!t) return toast('Nothing is playing');
+    const queue = [t, ...player.queue.slice(player.index + 1, player.index + 200)].map(trackForPi);
+    toast(`Starting on ${device.name}…`);
+    const res = await api
+      .invoke('cast:play', { device, queue, index: 0, positionMs: Math.round(audio.currentTime * 1000) })
+      .catch((err) => ({ error: err.message }));
+    if (res?.error) return toast(`Could not start on ${device.name}: ${res.error}`);
+    audio.pause();
+    this.session = res.session ?? null;
+    this.schedule();
+    renderPiStatus();
+    popup.classList.add('hidden');
+  },
+
+  async takeBack() {
+    const s = this.session;
+    if (!s?.track) return;
+    await this.control('stop');
+    this.session = null;
+    await player.playList([s.track, ...(s.queue ?? [])].map(fromPi), 0, (s.positionMs ?? 0) / 1000);
+    toast(`Continuing from ${s.device}`);
+  },
+};
+setTimeout(() => void speaker.refresh(), 4000);
 
 api.on('pi:status', (s) => {
   piStatus = s;
@@ -779,6 +840,38 @@ async function renderDevices() {
       ${t ? `<button class="continue" data-continue="${esc(d.id)}">Continue here</button>` : ''}
     </div>`;
   }
+  if (config.paired) {
+    await speaker.refresh();
+    const s = speaker.session;
+    if (s) {
+      html += `<div class="title">Playing on ${esc(s.device)}</div>
+        <div class="device selected">${ICON_SPEAKER}<div class="info"><div class="name ellipsis">${esc(s.track?.title ?? '')}</div>
+          <div class="sub ellipsis">${esc((s.track?.artists ?? []).join(', '))}${s.error ? ` · ${esc(s.error)}` : ''}</div></div></div>
+        <div class="speaker-controls">
+          <button class="btn" data-sp="previous">${ms('skip_previous')}</button>
+          <button class="btn" data-sp="${s.playing ? 'pause' : 'resume'}">${ms(s.playing ? 'pause' : 'play_arrow')}</button>
+          <button class="btn" data-sp="next">${ms('skip_next')}</button>
+          <button class="btn" data-sp-back>Play here</button>
+          <button class="btn" data-sp="stop">Stop</button>
+        </div>`;
+    }
+    html += `<div class="title">Speakers, played by your Pi</div>`;
+    if (!speaker.devices.length) html += `<div class="hint">Looking for Nest and Chromecast speakers on your home network…</div>`;
+    for (const d of speaker.devices) {
+      html += `<div class="device ${s?.device === d.name ? 'selected' : ''}" data-speaker="${esc(d.name)}">${ICON_SPEAKER}
+        <div class="info"><div class="name ellipsis">${esc(d.name)}</div><div class="sub ellipsis">Keeps playing your queue, also when the Mac sleeps</div></div></div>`;
+    }
+  }
+  const outputs = await api.invoke('out:list').catch(() => []);
+  if (outputs.length > 1) {
+    html += `<div class="title">Sound from this Mac</div>`;
+    for (const o of outputs) {
+      const selected = (config.outputId || 'default') === o.id || (!config.outputId && o.id === 'default');
+      html += `<div class="device ${selected ? 'selected' : ''}" data-output="${esc(o.id)}">${ICON_SPEAKER}
+        <div class="info"><div class="name ellipsis">${esc(o.name || 'Speaker')}</div></div></div>`;
+    }
+    html += `<div class="hint">AirPlay speakers show up here after you pick them once in Control Center → Sound.</div>`;
+  }
   const statusText = piStatus === 'online' ? 'Pi connected' : piStatus === 'offline' ? 'Pi offline' : 'Pi not set up';
   html += `<div class="footer"><span class="dot" data-status="${piStatus}"></span>${statusText}</div>`;
   popup.innerHTML = html;
@@ -798,6 +891,26 @@ async function renderDevices() {
         toast(`Playing on ${d.name}`);
         popup.classList.add('hidden');
       } else toast('Could not reach that device');
+    };
+  });
+  popup.querySelectorAll('[data-sp]').forEach((btn) => {
+    btn.onclick = () => void speaker.control(btn.dataset.sp);
+  });
+  popup.querySelector('[data-sp-back]')?.addEventListener('click', () => {
+    popup.classList.add('hidden');
+    void speaker.takeBack();
+  });
+  popup.querySelectorAll('[data-speaker]').forEach((row) => {
+    row.onclick = () => {
+      const d = speaker.devices.find((x) => x.name === row.dataset.speaker);
+      if (d) void speaker.playOn(d);
+    };
+  });
+  popup.querySelectorAll('[data-output]').forEach((row) => {
+    row.onclick = async () => {
+      await api.invoke('out:set', row.dataset.output === 'default' ? '' : row.dataset.output).catch(() => {});
+      config.outputId = row.dataset.output === 'default' ? '' : row.dataset.output;
+      void renderDevices();
     };
   });
   popup.querySelectorAll('[data-continue]').forEach((btn) => {

@@ -9,6 +9,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import com.metrolist.android.playback.MusicService
+import com.metrolist.shared.cast.CastProtocol
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CoroutineScope
@@ -63,10 +64,30 @@ object MusicAi {
                         positionMs: Long,
                     ) = service.playQueue(songs, startIndex = 0, queueTitle = title, finite = true, startPositionMs = positionMs)
 
+                    override fun handOff(): SyncState {
+                        val queue = player.songQueue.value
+                        val index = player.currentMediaItemIndex.value
+                        return SyncState(
+                            track = player.currentSong.value?.toSyncTrack(),
+                            positionMs = player.currentPosition.value.coerceAtLeast(0),
+                            playing = player.isPlaying.value,
+                            queue = queue.drop(index + 1).take(200).map { it.toSyncTrack() },
+                            updatedAt = System.currentTimeMillis(),
+                        )
+                    }
+
                     override fun pause() = player.pause()
                 },
             )
         sync.start()
+        // The phone finds Nest/Chromecast speakers; pass them on to the Pi.
+        scope.launch {
+            service.castManager.devices.collect { found ->
+                sync.reportSpeakers(
+                    found.filter { it.protocol == CastProtocol.GOOGLE_CAST }.map { Speaker(it.name, it.host, it.port) },
+                )
+            }
+        }
         watchNetwork(service, scope)
         tasteAi = taste
         _deviceSync.value = sync

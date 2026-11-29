@@ -1,8 +1,10 @@
 // Music AI for Mac — main process.
+import dns from 'node:dns/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Bonjour } from 'bonjour-service';
 import { app, BrowserWindow, ipcMain, net, protocol, session, shell, WebContentsView } from 'electron';
 
 import { Pi, defaultDeviceName } from './pi.js';
@@ -28,6 +30,7 @@ const configPath = () => path.join(app.getPath('userData'), 'config.json');
 let config = {
   serverUrl: 'http://umbrel.local:8765',
   awayUrl: '',
+  outputId: '',
   token: '',
   deviceName: '',
   smartContinue: true,
@@ -49,6 +52,7 @@ const setConfig = async (patch) => {
 const publicConfig = () => ({
   serverUrl: config.serverUrl,
   awayUrl: config.awayUrl,
+  outputId: config.outputId,
   paired: Boolean(config.token),
   deviceName: config.deviceName || defaultDeviceName(),
   smartContinue: config.smartContinue,
@@ -448,6 +452,7 @@ function ensurePlayerView() {
   wc.setAudioMuted(false);
   wc.on('dom-ready', async () => {
     await wc.executeJavaScript(PLAYER_PAGE_SCRIPT).catch(() => {});
+    if (config.outputId) await wc.executeJavaScript(`window.__musicai.sink(${JSON.stringify(config.outputId)})`).catch(() => {});
     const w = hpWant;
     if (w.id) {
       await wc
@@ -568,6 +573,53 @@ function createWindow() {
   });
 }
 
+// ---------- speakers: Nest / Chromecast on the home network, played by the Pi ----------
+// The Pi runs in Docker and can't look for speakers itself, so the Mac tells it which ones it sees.
+const speakers = new Map();
+let speakerReport = null;
+function findSpeakers() {
+  try {
+    new Bonjour().find({ type: 'googlecast' }, (service) => {
+      const host = (service.addresses ?? []).find((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a)) ?? service.referer?.address;
+      const name = service.txt?.fn || service.name;
+      if (!host || !name) return;
+      speakers.set(name, { name, host, port: service.port || 8009 });
+      clearTimeout(speakerReport);
+      speakerReport = setTimeout(() => void pi.castDevices([...speakers.values()]), 3000);
+    });
+  } catch (err) {
+    console.error('[speakers] search failed', err);
+  }
+}
+
+// The speaker downloads songs from the Pi, so it needs the Pi's address on the home network.
+async function piHomeIp() {
+  try {
+    const host = new URL(config.serverUrl).hostname;
+    const { address } = await dns.lookup(host, { family: 4 });
+    return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address) ? address : null;
+  } catch {
+    return null;
+  }
+}
+
+function registerSpeakerIpc() {
+  ipcMain.handle('cast:state', safe(async () => {
+    if (speakers.size) void pi.castDevices([...speakers.values()]);
+    return pi.castState();
+  }));
+  ipcMain.handle('cast:play', safe(async (payload) => pi.castPlay({ ...payload, piHost: await piHomeIp() })));
+  ipcMain.handle('cast:control', safe((action, extra) => pi.castControl(String(action), extra ?? {})));
+  ipcMain.handle('out:list', safe(async () => {
+    ensurePlayerView();
+    return (await hpRun('window.__musicai ? window.__musicai.outputs() : []')) ?? [];
+  }));
+  ipcMain.handle('out:set', safe(async (id) => {
+    await setConfig({ outputId: String(id || '') });
+    return hpRun(`window.__musicai && window.__musicai.sink(${JSON.stringify(config.outputId)})`);
+  }));
+}
+
 app.whenReady().then(async () => {
   loadConfig();
   loadLikes();
@@ -575,6 +627,8 @@ app.whenReady().then(async () => {
   registerIpc();
   setupPlayerSession();
   registerHiddenPlayerIpc();
+  registerSpeakerIpc();
+  findSpeakers();
   hpWant.volume = config.volume ?? 0.8;
   createWindow();
   pi.start();

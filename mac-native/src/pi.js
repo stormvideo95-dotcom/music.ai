@@ -144,6 +144,30 @@ export class Pi {
     return res?.data ?? null;
   }
 
+  // ----- speakers the Pi plays on by itself (Jarvis) -----
+  async castState() {
+    if (!this.getConfig().token) return null;
+    const res = await this.call('/cast/state', { auth: true });
+    return res?.status === 200 ? res.data : null;
+  }
+
+  async castDevices(devices) {
+    if (!this.getConfig().token || !devices.length) return null;
+    const res = await this.call('/cast/devices', { method: 'POST', body: { devices }, auth: true });
+    return res?.data ?? null;
+  }
+
+  async castPlay(payload) {
+    const res = await this.call('/cast/play', { method: 'POST', body: payload, auth: true, timeoutMs: 40_000 });
+    if (!res) return { error: "Can't reach your Pi" };
+    return res.status === 200 ? res.data : { error: res.data?.error ?? 'The Pi could not start the speaker' };
+  }
+
+  async castControl(action, extra = {}) {
+    const res = await this.call('/cast/control', { method: 'POST', body: { action, ...extra }, auth: true, timeoutMs: 40_000 });
+    return res?.status === 200 ? res.data : null;
+  }
+
   // ----- devices -----
   async devices() {
     if (!this.getConfig().token) return null;

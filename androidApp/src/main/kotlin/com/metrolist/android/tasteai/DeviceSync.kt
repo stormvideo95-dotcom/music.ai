@@ -25,6 +25,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +40,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getString
 import timber.log.Timber
+import java.net.Inet4Address
+import java.net.InetAddress
 
 @Serializable
 data class SyncTrack(
@@ -145,6 +148,59 @@ fun SyncTrack.toSongItem() =
 
 enum class PairResult { PAIRED, WRONG_CODE, OFFLINE }
 
+/** A Google Cast speaker (Nest, Chromecast) the Pi can play on by itself. */
+@Serializable
+data class Speaker(
+    val name: String,
+    val host: String,
+    val port: Int = 8009,
+)
+
+/** What the Pi is playing on a speaker. */
+@Serializable
+data class SpeakerSession(
+    val device: String = "",
+    val track: SyncTrack? = null,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val playing: Boolean = false,
+    val index: Int = 0,
+    val queue: List<SyncTrack> = emptyList(),
+    val error: String? = null,
+)
+
+@Serializable
+private data class CastStateResponse(
+    val session: SpeakerSession? = null,
+    val devices: List<Speaker> = emptyList(),
+)
+
+@Serializable
+private data class SpeakersRequest(
+    val devices: List<Speaker>,
+)
+
+@Serializable
+private data class SpeakerPlayRequest(
+    val device: Speaker,
+    val queue: List<SyncTrack>,
+    val index: Int,
+    val positionMs: Long,
+    val piHost: String?,
+)
+
+@Serializable
+private data class SpeakerControlRequest(
+    val action: String,
+    val positionMs: Long? = null,
+)
+
+@Serializable
+private data class SpeakerSessionResponse(
+    val session: SpeakerSession? = null,
+    val error: String? = null,
+)
+
 /** What the phone's player is doing right now, read on the main thread. */
 interface DeviceSyncPlayer {
     val isPlaying: Boolean
@@ -156,6 +212,9 @@ interface DeviceSyncPlayer {
         songs: List<SongItem>,
         positionMs: Long,
     )
+
+    /** The current song and everything after it, for handing the queue to a speaker. */
+    fun handOff(): SyncState
 
     fun pause()
 }
@@ -171,6 +230,14 @@ class DeviceSync(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    private val _speakers = MutableStateFlow<List<Speaker>>(emptyList())
+    val speakers: StateFlow<List<Speaker>> = _speakers.asStateFlow()
+
+    private val _speakerSession = MutableStateFlow<SpeakerSession?>(null)
+    val speakerSession: StateFlow<SpeakerSession?> = _speakerSession.asStateFlow()
+
+    private var reportedSpeakers = emptySet<Speaker>()
+
     private val url get() = MusicAiHttp.serverUrl
     private val token get() = Settings.shared.tasteAiDeviceToken
 
@@ -184,6 +251,13 @@ class DeviceSync(
             while (isActive) {
                 if (active) sendState()
                 delay(if (player.isPlaying) 10_000 else 30_000)
+            }
+        }
+        // Keep the "Playing on Jarvis" controls up to date.
+        scope.launch {
+            while (isActive) {
+                if (active) refreshSpeakers()
+                delay(if (_speakerSession.value != null) 3_000 else 30_000)
             }
         }
         // Wait for commands from other devices (long-poll).
@@ -381,6 +455,111 @@ class DeviceSync(
     private suspend fun saveToken(value: String) =
         withContext(Dispatchers.Main) {
             Settings.shared.tasteAiDeviceToken = value
+        }
+
+    // ---------- Speakers played by the Pi (Jarvis) ----------
+
+    suspend fun refreshSpeakers() {
+        if (!active) {
+            _speakerSession.value = null
+            return
+        }
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val res = MusicAiHttp.client.get("$url/cast/state") { header(TOKEN_HEADER, token) }
+                if (res.status.isSuccess()) {
+                    val body = res.body<CastStateResponse>()
+                    _speakers.value = body.devices
+                    _speakerSession.value = body.session
+                }
+            }
+        }
+    }
+
+    /** Tell the Pi which speakers this phone sees; inside Docker it can't search the network itself. */
+    suspend fun reportSpeakers(found: List<Speaker>) {
+        val set = found.toSet()
+        if (!active || set.isEmpty() || set == reportedSpeakers) return
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val res =
+                    MusicAiHttp.client.post("$url/cast/devices") {
+                        header(TOKEN_HEADER, token)
+                        contentType(ContentType.Application.Json)
+                        setBody(SpeakersRequest(found))
+                    }
+                if (res.status.isSuccess()) {
+                    reportedSpeakers = set
+                    _speakers.value = res.body<CastStateResponse>().devices
+                }
+            }
+        }
+    }
+
+    /** Hand the queue to the Pi, which plays it on the speaker by itself; pauses here. Returns an error or null. */
+    suspend fun playOnSpeaker(speaker: Speaker): String? {
+        val state = withContext(Dispatchers.Main) { player.handOff() }
+        val track = state.track ?: return ""
+        val result =
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val res =
+                        MusicAiHttp.client.post("$url/cast/play") {
+                            header(TOKEN_HEADER, token)
+                            contentType(ContentType.Application.Json)
+                            setBody(SpeakerPlayRequest(speaker, listOf(track) + state.queue, 0, state.positionMs, homeLanIp()))
+                            timeout { requestTimeoutMillis = 40_000 }
+                        }
+                    val body = res.body<SpeakerSessionResponse>()
+                    if (res.status.isSuccess()) {
+                        _speakerSession.value = body.session
+                        null
+                    } else {
+                        body.error.orEmpty()
+                    }
+                }.getOrElse { "" }
+            }
+        if (result == null) withContext(Dispatchers.Main) { player.pause() }
+        return result
+    }
+
+    /** next / previous / pause / resume / seek / stop on the speaker. */
+    suspend fun controlSpeaker(
+        action: String,
+        positionMs: Long? = null,
+    ) {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val res =
+                    MusicAiHttp.client.post("$url/cast/control") {
+                        header(TOKEN_HEADER, token)
+                        contentType(ContentType.Application.Json)
+                        setBody(SpeakerControlRequest(action, positionMs))
+                        timeout { requestTimeoutMillis = 40_000 }
+                    }
+                if (res.status.isSuccess()) _speakerSession.value = res.body<SpeakerSessionResponse>().session
+            }
+        }
+    }
+
+    /** Take the music back from the speaker to this phone, at the same spot. */
+    suspend fun continueFromSpeaker() {
+        val session = _speakerSession.value ?: return
+        val tracks = listOfNotNull(session.track) + session.queue
+        controlSpeaker("stop")
+        _speakerSession.value = null
+        if (tracks.isEmpty()) return
+        val title = fromTitle(session.device)
+        withContext(Dispatchers.Main) { player.play(title, tracks.map { it.toSongItem() }, session.positionMs) }
+    }
+
+    // The speaker fetches songs from the Pi, so it needs the Pi's address on the home network.
+    private suspend fun homeLanIp(): String? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val host = Url(MusicAiHttp.base(Settings.shared.tasteAiUrl)).host
+                InetAddress.getAllByName(host).firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
+            }.getOrNull()
         }
 
     fun clearMessage() {

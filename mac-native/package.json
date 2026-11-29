@@ -13,6 +13,7 @@
     "dist": "electron-builder --mac dmg:arm64 dmg:x64 -p never"
   },
   "dependencies": {
+    "bonjour-service": "^1.3.0",
     "youtubei.js": "^18.3.0"
   },
   "devDependencies": {

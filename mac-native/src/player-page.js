@@ -4,7 +4,7 @@
 export const PLAYER_PAGE_SCRIPT = String.raw`
 (() => {
   if (window.__musicai) return;
-  const S = { wantId: null, wantPlaying: true, endedFor: null, seekOnce: 0, seenWant: false, started: false, volume: 0.8, events: [], lastT: -1, lastMove: Date.now(), stallNoted: false };
+  const S = { wantId: null, wantPlaying: true, endedFor: null, seekOnce: 0, seenWant: false, started: false, volume: 0.8, events: [], lastT: -1, lastMove: Date.now(), stallNoted: false, sinkId: null };
   const video = () => document.querySelector('video');
   const yt = () => document.querySelector('#movie_player');
   const curId = () => { try { return yt()?.getVideoData?.().video_id ?? null; } catch { return null; } };
@@ -29,6 +29,12 @@ export const PLAYER_PAGE_SCRIPT = String.raw`
     pause() { S.wantPlaying = false; yt()?.pauseVideo?.(); video()?.pause(); },
     seek(t) { S.endedFor = null; S.lastMove = Date.now(); const p = yt(); if (p?.seekTo) p.seekTo(t, true); else if (video()) video().currentTime = t; },
     volume(v) { S.volume = v; applyVolume(); },
+    // Which speaker the sound goes to (the Mac's own, headphones, or an AirPlay speaker macOS is connected to).
+    async outputs() {
+      const list = await navigator.mediaDevices.enumerateDevices();
+      return list.filter((d) => d.kind === 'audiooutput').map((d) => ({ id: d.deviceId, name: d.label }));
+    },
+    sink(id) { S.sinkId = id || ''; const v = video(); if (v?.setSinkId && v.sinkId !== S.sinkId) v.setSinkId(S.sinkId).catch(() => {}); },
     poll() {
       const out = { events: S.events.splice(0), state: null };
       const v = video(); const p = yt();
@@ -57,6 +63,7 @@ export const PLAYER_PAGE_SCRIPT = String.raw`
         v.play().catch(() => {}); p.playVideo?.();
       }
       if (v.muted || Math.abs(v.volume - S.volume) > 0.02) applyVolume();
+      if (S.sinkId !== null && v.setSinkId && v.sinkId !== S.sinkId) v.setSinkId(S.sinkId).catch(() => {});
       document.querySelector('ytmusic-you-there-renderer button')?.click?.();
 
       // Stall detection, for the report in Settings.
