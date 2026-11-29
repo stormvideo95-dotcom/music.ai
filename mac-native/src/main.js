@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Bonjour } from 'bonjour-service';
+import bonjourService from 'bonjour-service';
 import { app, BrowserWindow, ipcMain, net, protocol, session, shell, WebContentsView } from 'electron';
 
 import { Pi, defaultDeviceName } from './pi.js';
@@ -579,7 +579,7 @@ const speakers = new Map();
 let speakerReport = null;
 function findSpeakers() {
   try {
-    new Bonjour().find({ type: 'googlecast' }, (service) => {
+    new bonjourService.Bonjour().find({ type: 'googlecast' }, (service) => {
       const host = (service.addresses ?? []).find((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a)) ?? service.referer?.address;
       const name = service.txt?.fn || service.name;
       if (!host || !name) return;
