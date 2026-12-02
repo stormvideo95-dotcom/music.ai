@@ -56,7 +56,15 @@ function makeFetch(cookie) {
       headers.set('Cookie', cookie);
       init = { ...init, headers };
     }
-    return fetch(input, init);
+    try {
+      return await fetch(input, init);
+    } catch (err) {
+      // YouTube now sends more response headers than Node's fetch accepts (16 KB):
+      // retry through Chromium's network stack, which has no such limit.
+      if (err?.cause?.code !== 'UND_ERR_HEADERS_OVERFLOW') throw err;
+      const { session } = await import('electron');
+      return session.fromPartition('persist:youtube').fetch(input, init);
+    }
   };
 }
 
