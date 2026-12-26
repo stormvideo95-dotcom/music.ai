@@ -47,12 +47,20 @@ jobs:
       - name: gradlew uitvoerbaar maken
         run: chmod +x ./gradlew
 
+      - name: Meer geheugen voor de Kotlin/Native build (fix OOM)
+        run: |
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+            echo "kotlin.daemon.jvmargs=-Xmx5g"
+          } >> ~/.gradle/gradle.properties
+
       - name: iOS-app archiveren (zonder signeren)
         run: |
           xcodebuild \
             -project "$PROJECT" \
             -scheme "$SCHEME" \
-            -configuration Release \
+            -configuration Debug \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath "$PWD/build/MusicAI.xcarchive" \
