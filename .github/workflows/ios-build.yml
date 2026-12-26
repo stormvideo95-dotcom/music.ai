@@ -1,0 +1,76 @@
+# .github/workflows/ios-build.yml
+# Bouwt een UNSIGNED iOS .ipa van Music AI op een gratis cloud-Mac (GitHub Actions).
+# Afgestemd op jouw repo: scheme "iosApp", project iosApp/iosApp.xcodeproj.
+# SideStore signeert de .ipa on-device bij het installeren op je iPhone.
+#
+# Plaats dit bestand in de repo als:  .github/workflows/ios-build.yml
+
+name: iOS build (unsigned)
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "shared/**"
+      - "iosApp/**"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch:        # start de build ook handmatig vanuit de Actions-tab
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    runs-on: macos-latest   # gratis cloud-Mac met Xcode
+    timeout-minutes: 60
+
+    env:
+      PROJECT: iosApp/iosApp.xcodeproj
+      SCHEME: iosApp
+
+    steps:
+      - name: Code ophalen
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive      # je repo gebruikt .gitmodules
+
+      - name: Java klaarzetten (nodig voor de Kotlin/Native shared-framework build)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Gradle-cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: gradlew uitvoerbaar maken
+        run: chmod +x ./gradlew
+
+      - name: iOS-app archiveren (zonder signeren)
+        run: |
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/MusicAI.xcarchive" \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM=""
+
+      - name: Verpakken als unsigned .ipa
+        run: |
+          mkdir -p build/Payload
+          cp -R build/MusicAI.xcarchive/Products/Applications/*.app build/Payload/
+          (cd build && zip -r MusicAI-unsigned.ipa Payload)
+
+      - name: .ipa uploaden (hier download je hem na de build)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MusicAI-unsigned-ipa
+          path: build/MusicAI-unsigned.ipa
+          if-no-files-found: error
