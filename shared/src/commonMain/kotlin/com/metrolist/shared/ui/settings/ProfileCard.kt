@@ -4,6 +4,7 @@
  */
 
 @file:OptIn(ExperimentalMaterial3Api::class)
+@file:Suppress("ktlint:standard:no-wildcard-imports")
 
 package com.metrolist.shared.ui.settings
 
@@ -38,7 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.Settings
 import org.jetbrains.compose.resources.stringResource
 
