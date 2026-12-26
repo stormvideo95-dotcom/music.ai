@@ -310,7 +310,7 @@ android {
             isShrinkResources = true
             ndk.debugSymbolLevel = "FULL"
             optimization.keepRules { ignoreFrom("com.materialkolor:material-kolor-android:5.0.1") }
-            manifestPlaceholders["appLabel"] = "Metrolist"
+            manifestPlaceholders["appLabel"] = "Music AI"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -333,7 +333,7 @@ android {
         }
         debug {
             if (applicationIdOverride == null) applicationIdSuffix = ".debug"
-            manifestPlaceholders["appLabel"] = appNameOverride ?: "Metrolist KMP Debug"
+            manifestPlaceholders["appLabel"] = appNameOverride ?: "Music AI Debug"
             if (persistentDebugKeystoreFile.exists()) signingConfig = signingConfigs.getByName("persistentDebug")
         }
     }
