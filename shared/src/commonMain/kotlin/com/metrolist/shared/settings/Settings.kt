@@ -16,6 +16,8 @@ import com.metrolist.shared.constants.TasteAiDeviceTokenKey
 import com.metrolist.shared.constants.TasteAiEnabledKey
 import com.metrolist.shared.constants.TasteAiUrlAwayKey
 import com.metrolist.shared.constants.TasteAiUrlKey
+import com.metrolist.shared.constants.ProfileAvatarKey
+import com.metrolist.shared.constants.ProfileNameKey
 import com.metrolist.shared.constants.AiSlopBlocklistCacheKey
 import com.metrolist.shared.constants.AiSlopBlocklistUpdatedAtKey
 import com.metrolist.shared.constants.AndroidActiveFontIdKey
@@ -279,6 +281,9 @@ class Settings(
         }
 
     var artistNameAliasesJson by preference(ArtistNameAliasesJsonKey, "{}")
+
+    var profileName by preference(ProfileNameKey, "")
+    var profileAvatar by preference(ProfileAvatarKey, "\uD83C\uDFB5")
     val artistNameAliases: Map<String, String> by derivedStateOf { ArtistNameAliases.deserialize(artistNameAliasesJson) }
 
     var tokenLoginWarningDismissed by preference(TokenLoginWarningDismissedKey, false)

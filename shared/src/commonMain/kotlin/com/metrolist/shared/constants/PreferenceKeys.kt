@@ -32,6 +32,10 @@ val TasteAiUrlKey = "tasteAiUrl"
 val TasteAiUrlAwayKey = "tasteAiUrlAway"
 val TasteAiDeviceTokenKey = "tasteAiDeviceToken"
 
+// Music AI: simple on-device profile (name + avatar), later feeds the taste-AI identity.
+val ProfileNameKey = "profileName"
+val ProfileAvatarKey = "profileAvatar"
+
 val HiddenHomeItemsJsonKey = "hiddenHomeItemsJson"
 val HiddenLibraryUndoHintShownKey = "hiddenLibraryUndoHintShown"
 val HiddenHomeUndoHintShownKey = "hiddenHomeUndoHintShown"

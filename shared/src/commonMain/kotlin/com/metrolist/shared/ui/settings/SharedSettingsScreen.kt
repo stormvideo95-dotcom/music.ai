@@ -598,6 +598,11 @@ private fun SettingsHomeList(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(if (query.isBlank()) 16.dp else 4.dp),
     ) {
+        if (query.isBlank()) {
+            item("profile") {
+                ProfileCard(modifier = Modifier.padding(horizontal = 16.dp))
+            }
+        }
         item("search") {
             SettingsSearchField(
                 query = query,
