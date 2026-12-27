@@ -226,6 +226,7 @@ import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.mobile.MobileAirPlayButton
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -1713,6 +1714,14 @@ fun PlayerScreen(
                                                                     modifier = Modifier.size(20.dp),
                                                                 )
                                                             }
+                                                        }
+                                                        if (!isTv && !isListenTogetherGuest && platform.supportsAirPlay &&
+                                                            Settings.shared.isPlayerCastButtonVisible
+                                                        ) {
+                                                            MobileAirPlayButton(
+                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier.size(36.dp),
+                                                            )
                                                         }
                                                     }
                                                 }

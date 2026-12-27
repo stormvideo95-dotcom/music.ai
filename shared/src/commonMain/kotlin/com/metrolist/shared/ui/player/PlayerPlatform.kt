@@ -28,6 +28,9 @@ interface PlayerPlatform {
     val supportsVideoPlayback: Boolean
     val supportsCasting: Boolean
 
+    /** Whether this platform offers a native AirPlay route button (iOS). Defaults to off. */
+    val supportsAirPlay: Boolean get() = false
+
     fun canvasCacheKey(
         songId: String,
         source: CanvasContentSource,

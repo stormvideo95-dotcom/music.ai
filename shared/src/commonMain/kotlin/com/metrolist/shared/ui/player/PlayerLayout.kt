@@ -166,6 +166,7 @@ import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.mobile.MobileAirPlayButton
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -370,6 +371,14 @@ internal fun TabletPlayerContent(
                                             hapticManager.perform(HapticEvent.PRESS)
                                             onOpenCast()
                                         },
+                                    )
+                                }
+                                if (!isTv && !isListenTogetherGuest && platform.supportsAirPlay &&
+                                    Settings.shared.isPlayerCastButtonVisible
+                                ) {
+                                    MobileAirPlayButton(
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(topButtonSize),
                                     )
                                 }
                             }

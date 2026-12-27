@@ -3014,6 +3014,8 @@
     <!-- Casting -->
     <!-- Translators: Label for cast in the connected-player controls and full player. -->
     <string name="cast">Play on TVs and speakers</string>
+    <!-- Translators: Accessibility label for the AirPlay route button in the full player. "AirPlay" is an Apple brand name and stays untranslated. -->
+    <string name="airplay">AirPlay</string>
     <!-- Translators: Label for to device in the casting. -->
     <!-- Translators: Progress or status message for searching for cast devices in the Cast device dialog. -->
     <!-- Translators: Empty-state message for no cast devices found in the Cast device dialog. -->

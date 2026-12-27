@@ -84,6 +84,7 @@ internal class MobilePlayerPlatform(
     override val supportsPictureInPicture = false
     override val supportsVideoPlayback = false
     override val supportsCasting = false
+    override val supportsAirPlay = true
 
     @Composable
     override fun isListenTogetherGuest(): Boolean {
