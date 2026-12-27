@@ -310,7 +310,7 @@ android {
             isShrinkResources = true
             ndk.debugSymbolLevel = "FULL"
             optimization.keepRules { ignoreFrom("com.materialkolor:material-kolor-android:5.0.1") }
-            manifestPlaceholders["appLabel"] = "Music AI"
+            manifestPlaceholders["appLabel"] = "Stormify"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -333,7 +333,7 @@ android {
         }
         debug {
             if (applicationIdOverride == null) applicationIdSuffix = ".debug"
-            manifestPlaceholders["appLabel"] = appNameOverride ?: "Music AI Debug"
+            manifestPlaceholders["appLabel"] = appNameOverride ?: "Stormify Debug"
             if (persistentDebugKeystoreFile.exists()) signingConfig = signingConfigs.getByName("persistentDebug")
         }
     }
