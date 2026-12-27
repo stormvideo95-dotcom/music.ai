@@ -933,6 +933,12 @@ fun MobileApp(
                                                 },
                                                 showStatistics = true,
                                                 showIntegrations = true,
+                                                afterMenuContent = { runDismissing ->
+                                                    TextButton(
+                                                        onClick = { runDismissing { open(MobileRoute.SharedListHub) } },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                    ) { Text("Gedeelde lijsten") }
+                                                },
                                             )
                                         }
                                     }
@@ -1290,6 +1296,25 @@ fun MobileApp(
                                     onBrowse = { open(MobileRoute.Browse(it)) },
                                     onAlbumClick = { id, title -> open(MobileRoute.Album(id, title)) },
                                     onArtistClick = { id, name -> open(MobileRoute.Artist(id, name)) },
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
+                                )
+                            }
+
+                            MobileRoute.SharedListHub -> {
+                                MobileSharedListHubScreen(
+                                    bottomContentPadding = playerContentPadding,
+                                    onBack = ::back,
+                                    onOpenList = { token -> open(MobileRoute.SharedList(token)) },
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
+                                )
+                            }
+
+                            is MobileRoute.SharedList -> {
+                                MobileSharedListScreen(
+                                    token = route.token,
+                                    bottomContentPadding = playerContentPadding,
+                                    onBack = ::back,
+                                    onCopy = { text -> scope.launch { clipboard.setText(text) } },
                                     modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }

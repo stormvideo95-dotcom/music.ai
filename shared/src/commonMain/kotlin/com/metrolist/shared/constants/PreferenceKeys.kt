@@ -36,6 +36,9 @@ val TasteAiDeviceTokenKey = "tasteAiDeviceToken"
 val ProfileNameKey = "profileName"
 val ProfileAvatarKey = "profileAvatar"
 
+// Stormify: shared family lists the user has created or joined, as a JSON array of {token,name}.
+val SharedListTokensJsonKey = "sharedListTokensJson"
+
 val HiddenHomeItemsJsonKey = "hiddenHomeItemsJson"
 val HiddenLibraryUndoHintShownKey = "hiddenLibraryUndoHintShown"
 val HiddenHomeUndoHintShownKey = "hiddenHomeUndoHintShown"

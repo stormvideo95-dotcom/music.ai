@@ -38,6 +38,12 @@ internal sealed interface MobileRoute {
         val initialBlockedUsers: Boolean = false,
     ) : MobileRoute
 
+    data object SharedListHub : MobileRoute
+
+    data class SharedList(
+        val token: String,
+    ) : MobileRoute
+
     data class Login(
         val isSwitchingChannel: Boolean,
     ) : MobileRoute
@@ -174,7 +180,25 @@ private fun partyInvitation(code: String?): MobileDeepLink? =
         MobileDeepLink.Destination(MobileRoute.ListenTogether(it.uppercase()))
     }
 
+private fun stormifyListToken(callback: String): String? {
+    if (callback.startsWith("stormify://")) {
+        val u = runCatching { Url(callback.replace("stormify://", "https://app.stormify/")) }.getOrNull()
+        val path = u?.encodedPath?.trim('/') ?: callback.removePrefix("stormify://").substringBefore('?').trim('/')
+        if (path == "list") {
+            return u?.parameters?.get("t")?.trim()?.takeIf(String::isNotBlank)
+        }
+        return null
+    }
+    val u = runCatching { Url(callback) }.getOrNull() ?: return null
+    val host = u.host.lowercase().removeSuffix(".")
+    if (u.protocol == URLProtocol.HTTPS && host == "stormify-share.vercel.app") {
+        return u.parameters["t"]?.trim()?.takeIf(String::isNotBlank)
+    }
+    return null
+}
+
 internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
+    stormifyListToken(callback)?.let { return MobileDeepLink.Destination(MobileRoute.SharedList(it)) }
     parseListenTogetherInvitation(callback)?.let { return MobileDeepLink.Destination(MobileRoute.ListenTogether(it)) }
     val uri = runCatching { Url(callback.replace("metrolist://", "https://app.metrolist/")) }.getOrNull()
     val path = uri?.encodedPath?.trim('/') ?: callback.removePrefix("metrolist://").substringBefore('?').trim('/')
@@ -340,6 +364,8 @@ internal val MobileRoute.motionScreen: Screen
             MobileRoute.Statistics -> Screen.Statistics
             MobileRoute.Integrations -> Screen.Integrations
             is MobileRoute.ListenTogether -> Screen.ListenTogether
+            MobileRoute.SharedListHub -> Screen.SharedListHub
+            is MobileRoute.SharedList -> Screen.SharedList(token)
             is MobileRoute.Login -> if (isSwitchingChannel) Screen.SwitchChannel else Screen.Login
             MobileRoute.TokenLogin -> Screen.TokenLogin
             MobileRoute.About -> Screen.About

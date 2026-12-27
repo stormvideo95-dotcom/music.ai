@@ -126,6 +126,14 @@ sealed class Screen : NavKey {
     data object ListenTogether : Screen()
 
     @Serializable
+    data object SharedListHub : Screen()
+
+    @Serializable
+    data class SharedList(
+        val token: String,
+    ) : Screen()
+
+    @Serializable
     data object ListenTogetherSettings : Screen()
 
     @Serializable

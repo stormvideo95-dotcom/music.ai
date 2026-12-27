@@ -1005,6 +1005,12 @@ fun MetrolistApp(
                             onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                             onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                            afterMenuContent = { runDismissing ->
+                                androidx.compose.material3.TextButton(
+                                    onClick = { runDismissing { navigator.navigate(Screen.SharedListHub) } },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { androidx.compose.material3.Text("Gedeelde lijsten") }
+                            },
                             onLogout = {
                                 coroutineScope.launch {
                                     authManager.clearAllCredentials()
@@ -1293,6 +1299,10 @@ fun MetrolistApp(
 
                             is IncomingDestination.Browse -> {
                                 navigator.navigate(Screen.Browse(destination.id, destination.params, destination.title))
+                            }
+
+                            is IncomingDestination.SharedList -> {
+                                navigator.navigate(Screen.SharedList(destination.token))
                             }
 
                             is IncomingDestination.ListenTogether -> {
@@ -2305,6 +2315,10 @@ sealed class IncomingDestination {
         val roomCode: String,
     ) : IncomingDestination()
 
+    data class SharedList(
+        val token: String,
+    ) : IncomingDestination()
+
     data class PlayVideo(
         val videoId: String,
         val playlistId: String?,
@@ -2357,7 +2371,18 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
     }
 }
 
+private fun stormifyListTokenFromUrl(rawUri: String): String? {
+    val uri = runCatching { rawUri.toUri() }.getOrNull() ?: return null
+    val scheme = uri.scheme?.lowercase()
+    val host = uri.host?.lowercase()
+    val isStormifyScheme = scheme == "stormify" && host == "list"
+    val isStormifyWeb = (scheme == "https" || scheme == "http") && host == "stormify-share.vercel.app"
+    if (!isStormifyScheme && !isStormifyWeb) return null
+    return uri.getQueryParameter("t")?.trim()?.takeIf(String::isNotEmpty)
+}
+
 private fun incomingUrlDestination(rawUri: String): IncomingDestination? {
+    stormifyListTokenFromUrl(rawUri)?.let { return IncomingDestination.SharedList(it) }
     parseYouTubePodcastId(rawUri)?.let { return IncomingDestination.Podcast(it) }
     parseListenTogetherInvitation(rawUri)?.let { return IncomingDestination.ListenTogether(it) }
     extractListenTogetherRoomCode(rawUri)?.let { return IncomingDestination.ListenTogether(it) }

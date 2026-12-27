@@ -24,6 +24,7 @@ fun AccountMenu(
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
+    afterMenuContent: (@Composable androidx.compose.foundation.layout.ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val authManager = remember(context) { AuthManager() }
@@ -56,5 +57,6 @@ fun AccountMenu(
         },
         initialFocusRequester = initialFocusRequester,
         focusModifier = { shape -> Modifier.tvFocusHighlight(shape) },
+        afterMenuContent = afterMenuContent,
     )
 }
