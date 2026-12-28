@@ -222,6 +222,50 @@ struct StormifyPreviousIntent: AppIntent {
 }
 
 @available(iOS 16.0, *)
+struct StormifyPlaylistEntity: AppEntity, Identifiable {
+    let id: String
+    let name: String
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Afspeellijst"
+    static var defaultQuery = StormifyPlaylistQuery()
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)")
+    }
+}
+
+@available(iOS 16.0, *)
+struct StormifyPlaylistQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [StormifyPlaylistEntity] {
+        try await allPlaylists().filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [StormifyPlaylistEntity] {
+        try await allPlaylists()
+    }
+
+    private func allPlaylists() async throws -> [StormifyPlaylistEntity] {
+        let list = try await MainViewControllerKt.shortcutListPlaylists()
+        return list.map { StormifyPlaylistEntity(id: $0.id, name: $0.name) }
+    }
+}
+
+@available(iOS 16.0, *)
+struct StormifyPlayPlaylistIntent: AppIntent {
+    static var title: LocalizedStringResource = "Speel afspeellijst"
+    static var description = IntentDescription("Start een gekozen afspeellijst in Stormify.")
+    static var openAppWhenRun = true
+
+    @Parameter(title: "Afspeellijst")
+    var playlist: StormifyPlaylistEntity
+
+    func perform() async throws -> some IntentResult {
+        MainViewControllerKt.shortcutPlayPlaylist(id: playlist.id)
+        return .result()
+    }
+}
+
+@available(iOS 16.0, *)
 struct StormifyShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -253,6 +297,12 @@ struct StormifyShortcuts: AppShortcutsProvider {
             phrases: ["Vorige nummer in \(.applicationName)"],
             shortTitle: "Vorige nummer",
             systemImageName: "backward.fill"
+        )
+        AppShortcut(
+            intent: StormifyPlayPlaylistIntent(),
+            phrases: ["Speel een afspeellijst in \(.applicationName)"],
+            shortTitle: "Speel afspeellijst",
+            systemImageName: "music.note.list"
         )
     }
 }

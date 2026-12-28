@@ -81,6 +81,7 @@ import com.metrolist.shared.ui.crash.CrashLogsScreen
 import com.metrolist.shared.ui.listentogether.listenTogetherPresentationMessages
 import com.metrolist.shared.ui.mobile.IosLoginScreen
 import com.metrolist.shared.ui.mobile.MobileApp
+import com.metrolist.shared.ui.mobile.loadLocalPlaylistSongs
 import com.metrolist.shared.ui.mobile.iosLyricsShareAction
 import com.metrolist.shared.ui.mobile.pickIosPlaylistCover
 import com.metrolist.shared.ui.mobile.rememberVoiceOverEnabled
@@ -115,6 +116,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -170,7 +172,15 @@ fun handleOpenUrl(url: String) {
 internal object IosShortcutBridge {
     var controller: IosPlaybackController? = null
     var player: MusicPlayer? = null
+    var database: MusicDatabase? = null
+    var scope: CoroutineScope? = null
 }
+
+/** A playlist exposed to the Apple Shortcuts picker. */
+data class PlaylistShortcutInfo(
+    val id: String,
+    val name: String,
+)
 
 @OptIn(ExperimentalForeignApi::class)
 private fun runOnMain(block: () -> Unit) {
@@ -186,6 +196,29 @@ fun shortcutResume() = runOnMain { IosShortcutBridge.player?.resume() }
 fun shortcutSkipNext() = runOnMain { IosShortcutBridge.player?.skipToNext() }
 
 fun shortcutSkipPrevious() = runOnMain { IosShortcutBridge.player?.skipToPrevious() }
+
+/** Lists the user's local playlists for the Shortcuts picker. */
+suspend fun shortcutListPlaylists(): List<PlaylistShortcutInfo> {
+    val database = IosShortcutBridge.database ?: return emptyList()
+    return database
+        .dao()
+        .allPlaylists()
+        .first()
+        .map { PlaylistShortcutInfo(it.id, it.name) }
+}
+
+/** Loads and plays a local playlist chosen in Shortcuts. */
+fun shortcutPlayPlaylist(id: String) {
+    val database = IosShortcutBridge.database ?: return
+    val controller = IosShortcutBridge.controller ?: return
+    val scope = IosShortcutBridge.scope ?: return
+    scope.launch {
+        val songs = loadLocalPlaylistSongs(database, id)
+        if (songs.isNotEmpty()) {
+            runOnMain { controller.playQueue(songs, 0, null) }
+        }
+    }
+}
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
@@ -235,12 +268,16 @@ fun MetrolistIOSApp() {
             )
         }
     IosDiscordPresenceEffect(playbackController.state, player.playbackSpeed)
-    DisposableEffect(playbackController, player) {
+    DisposableEffect(playbackController, player, database, appScope) {
         IosShortcutBridge.controller = playbackController
         IosShortcutBridge.player = player
+        IosShortcutBridge.database = database
+        IosShortcutBridge.scope = appScope
         onDispose {
             IosShortcutBridge.controller = null
             IosShortcutBridge.player = null
+            IosShortcutBridge.database = null
+            IosShortcutBridge.scope = null
         }
     }
     val listenTogetherClient = remember(appScope) { createHttpClient() }

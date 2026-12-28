@@ -74,6 +74,19 @@ import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.db.entities.toSongItem as storedSongToSongItem
 import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 
+/** Loads the songs of a local playlist as [SongItem]s, for the Apple Shortcuts "play playlist" intent. */
+suspend fun loadLocalPlaylistSongs(
+    database: MusicDatabase,
+    playlistId: String,
+): List<SongItem> {
+    database.refreshHistoryPlaylist(playlistId)
+    return database
+        .dao()
+        .playlistSongs(playlistId)
+        .first()
+        .map { it.song.storedSongToSongItem() }
+}
+
 private suspend fun loadPlaylistMenuSongs(
     item: PlaylistItem,
     database: MusicDatabase,
