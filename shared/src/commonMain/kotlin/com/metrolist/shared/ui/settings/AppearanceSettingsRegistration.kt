@@ -103,7 +103,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 choice(
                     id = "appIcon",
                     title = stringResource(Res.string.appearance_app_icon),
-                    description = stringResource(Res.string.appearance_app_icon_credit),
+                    description =
+                        stringResource(
+                            if (host.platform == SettingsPlatform.IOS) {
+                                Res.string.appearance_app_icon_description_ios
+                            } else {
+                                Res.string.appearance_app_icon_credit
+                            },
+                        ),
                     valueLabel = selectedIconLabel,
                     choices = appIconChoices,
                     selectedChoiceId = settings.appIcon,
