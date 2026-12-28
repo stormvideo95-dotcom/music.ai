@@ -147,6 +147,8 @@ import platform.Foundation.preferredLanguages
 import platform.UIKit.UIApplicationDidReceiveMemoryWarningNotification
 import platform.UIKit.UIViewController
 import platform.darwin.NSObjectProtocol
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 import kotlin.coroutines.resume
 import kotlin.time.Clock
 import kotlin.time.TimeSource
@@ -159,6 +161,31 @@ private val oauthCallbackUrls = oauthCallbackUrlChannel.receiveAsFlow()
 fun handleOpenUrl(url: String) {
     oauthCallbackUrlChannel.trySend(url)
 }
+
+/**
+ * Bridge for Apple Shortcuts / Siri App Intents. The running app registers the live
+ * playback objects here; the shortcut functions below route transport controls to them.
+ * Calls are no-ops when the app has no active session (e.g. a cold intent invocation).
+ */
+object IosShortcutBridge {
+    var controller: IosPlaybackController? = null
+    var player: MusicPlayer? = null
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun runOnMain(block: () -> Unit) {
+    dispatch_async(dispatch_get_main_queue()) { block() }
+}
+
+fun shortcutTogglePlayPause() = runOnMain { IosShortcutBridge.controller?.togglePlayPause() }
+
+fun shortcutPause() = runOnMain { IosShortcutBridge.player?.pause() }
+
+fun shortcutResume() = runOnMain { IosShortcutBridge.player?.resume() }
+
+fun shortcutSkipNext() = runOnMain { IosShortcutBridge.player?.skipToNext() }
+
+fun shortcutSkipPrevious() = runOnMain { IosShortcutBridge.player?.skipToPrevious() }
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
@@ -208,6 +235,14 @@ fun MetrolistIOSApp() {
             )
         }
     IosDiscordPresenceEffect(playbackController.state, player.playbackSpeed)
+    DisposableEffect(playbackController, player) {
+        IosShortcutBridge.controller = playbackController
+        IosShortcutBridge.player = player
+        onDispose {
+            IosShortcutBridge.controller = null
+            IosShortcutBridge.player = null
+        }
+    }
     val listenTogetherClient = remember(appScope) { createHttpClient() }
     val listenTogetherMessages by rememberUpdatedState(listenTogetherPresentationMessages())
     val listenTogetherManager =

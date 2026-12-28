@@ -3,6 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+import AppIntents
 import AVFoundation
 import Combine
 import Foundation
@@ -160,4 +161,98 @@ struct ComposeView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
+}
+
+// MARK: - Apple Shortcuts / Siri
+
+@available(iOS 16.0, *)
+struct StormifyResumeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Hervat muziek"
+    static var description = IntentDescription("Hervat het afspelen in Stormify.")
+    static var openAppWhenRun = true
+
+    func perform() async throws -> some IntentResult {
+        MainViewControllerKt.shortcutResume()
+        return .result()
+    }
+}
+
+@available(iOS 16.0, *)
+struct StormifyPauseIntent: AppIntent {
+    static var title: LocalizedStringResource = "Pauzeer muziek"
+    static var description = IntentDescription("Pauzeert het afspelen in Stormify.")
+
+    func perform() async throws -> some IntentResult {
+        MainViewControllerKt.shortcutPause()
+        return .result()
+    }
+}
+
+@available(iOS 16.0, *)
+struct StormifyPlayPauseIntent: AppIntent {
+    static var title: LocalizedStringResource = "Afspelen of pauzeren"
+    static var description = IntentDescription("Wisselt tussen afspelen en pauzeren in Stormify.")
+
+    func perform() async throws -> some IntentResult {
+        MainViewControllerKt.shortcutTogglePlayPause()
+        return .result()
+    }
+}
+
+@available(iOS 16.0, *)
+struct StormifyNextIntent: AppIntent {
+    static var title: LocalizedStringResource = "Volgende nummer"
+    static var description = IntentDescription("Springt naar het volgende nummer in Stormify.")
+
+    func perform() async throws -> some IntentResult {
+        MainViewControllerKt.shortcutSkipNext()
+        return .result()
+    }
+}
+
+@available(iOS 16.0, *)
+struct StormifyPreviousIntent: AppIntent {
+    static var title: LocalizedStringResource = "Vorige nummer"
+    static var description = IntentDescription("Springt naar het vorige nummer in Stormify.")
+
+    func perform() async throws -> some IntentResult {
+        MainViewControllerKt.shortcutSkipPrevious()
+        return .result()
+    }
+}
+
+@available(iOS 16.0, *)
+struct StormifyShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: StormifyResumeIntent(),
+            phrases: ["Hervat muziek in \(.applicationName)", "Speel \(.applicationName)"],
+            shortTitle: "Hervat muziek",
+            systemImageName: "play.fill"
+        )
+        AppShortcut(
+            intent: StormifyPauseIntent(),
+            phrases: ["Pauzeer \(.applicationName)"],
+            shortTitle: "Pauzeer muziek",
+            systemImageName: "pause.fill"
+        )
+        AppShortcut(
+            intent: StormifyPlayPauseIntent(),
+            phrases: ["Afspelen of pauzeren in \(.applicationName)"],
+            shortTitle: "Afspelen/pauzeren",
+            systemImageName: "playpause.fill"
+        )
+        AppShortcut(
+            intent: StormifyNextIntent(),
+            phrases: ["Volgende nummer in \(.applicationName)"],
+            shortTitle: "Volgende nummer",
+            systemImageName: "forward.fill"
+        )
+        AppShortcut(
+            intent: StormifyPreviousIntent(),
+            phrases: ["Vorige nummer in \(.applicationName)"],
+            shortTitle: "Vorige nummer",
+            systemImageName: "backward.fill"
+        )
+    }
 }
