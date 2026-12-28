@@ -167,7 +167,7 @@ fun handleOpenUrl(url: String) {
  * playback objects here; the shortcut functions below route transport controls to them.
  * Calls are no-ops when the app has no active session (e.g. a cold intent invocation).
  */
-object IosShortcutBridge {
+internal object IosShortcutBridge {
     var controller: IosPlaybackController? = null
     var player: MusicPlayer? = null
 }
