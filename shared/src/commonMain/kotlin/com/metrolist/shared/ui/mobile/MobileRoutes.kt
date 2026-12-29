@@ -38,6 +38,8 @@ internal sealed interface MobileRoute {
         val initialBlockedUsers: Boolean = false,
     ) : MobileRoute
 
+    data object Recap : MobileRoute
+
     data object SharedListHub : MobileRoute
 
     data class SharedList(
@@ -364,6 +366,7 @@ internal val MobileRoute.motionScreen: Screen
             MobileRoute.Statistics -> Screen.Statistics
             MobileRoute.Integrations -> Screen.Integrations
             is MobileRoute.ListenTogether -> Screen.ListenTogether
+            MobileRoute.Recap -> Screen.Recap
             MobileRoute.SharedListHub -> Screen.SharedListHub
             is MobileRoute.SharedList -> Screen.SharedList(token)
             is MobileRoute.Login -> if (isSwitchingChannel) Screen.SwitchChannel else Screen.Login

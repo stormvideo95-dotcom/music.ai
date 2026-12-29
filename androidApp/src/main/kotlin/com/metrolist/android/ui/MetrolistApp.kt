@@ -1010,6 +1010,10 @@ fun MetrolistApp(
                                     onClick = { runDismissing { navigator.navigate(Screen.SharedListHub) } },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) { androidx.compose.material3.Text("Gedeelde lijsten") }
+                                androidx.compose.material3.TextButton(
+                                    onClick = { runDismissing { navigator.navigate(Screen.Recap) } },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { androidx.compose.material3.Text("Stormify Recap") }
                             },
                             onLogout = {
                                 coroutineScope.launch {
@@ -2837,6 +2841,14 @@ fun getEntryProvider(
                 },
                 onNavigateToDownloads = { navigator.navigate(Screen.AutoPlaylist("downloaded")) },
                 onNavigateToArtist = { navigator.navigate(Screen.Artist(it)) },
+            )
+        }
+
+        entry<Screen.Recap>(metadata = navTabMetadata) {
+            com.metrolist.shared.ui.mobile.MobileRecapScreen(
+                bottomContentPadding = 0.dp,
+                onBack = { navigator.goBack() },
+                modifier = Modifier.fillMaxSize(),
             )
         }
 

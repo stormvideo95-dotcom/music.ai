@@ -938,6 +938,10 @@ fun MobileApp(
                                                         onClick = { runDismissing { open(MobileRoute.SharedListHub) } },
                                                         modifier = Modifier.fillMaxWidth(),
                                                     ) { Text("Gedeelde lijsten") }
+                                                    TextButton(
+                                                        onClick = { runDismissing { open(MobileRoute.Recap) } },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                    ) { Text("Stormify Recap") }
                                                 },
                                             )
                                         }
@@ -1296,6 +1300,14 @@ fun MobileApp(
                                     onBrowse = { open(MobileRoute.Browse(it)) },
                                     onAlbumClick = { id, title -> open(MobileRoute.Album(id, title)) },
                                     onArtistClick = { id, name -> open(MobileRoute.Artist(id, name)) },
+                                    modifier = Modifier.fillMaxSize().padding(routePadding),
+                                )
+                            }
+
+                            MobileRoute.Recap -> {
+                                MobileRecapScreen(
+                                    bottomContentPadding = playerContentPadding,
+                                    onBack = ::back,
                                     modifier = Modifier.fillMaxSize().padding(routePadding),
                                 )
                             }
