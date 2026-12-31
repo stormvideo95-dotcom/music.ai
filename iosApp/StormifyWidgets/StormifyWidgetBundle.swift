@@ -1,6 +1,9 @@
+import AppIntents
 import SwiftUI
+import UIKit
 import WidgetKit
 
+private let stormifyAppGroup = "group.com.metrolist.MetrolistApp"
 private let stormifyAccent = Color(red: 1.0, green: 0.216, blue: 0.372)
 
 struct StormifyEntry: TimelineEntry {
@@ -116,11 +119,132 @@ struct StormifyRecapWidget: Widget {
     }
 }
 
+struct StormifyPlaylistEntity: AppEntity, Identifiable {
+    let id: String
+    let name: String
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Afspeellijst"
+    static var defaultQuery = StormifyPlaylistWidgetQuery()
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)")
+    }
+}
+
+struct StormifyPlaylistWidgetQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [StormifyPlaylistEntity] {
+        allPlaylists().filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [StormifyPlaylistEntity] {
+        allPlaylists()
+    }
+
+    private func allPlaylists() -> [StormifyPlaylistEntity] {
+        guard let defaults = UserDefaults(suiteName: stormifyAppGroup),
+              let stored = defaults.array(forKey: "stormify_playlists") as? [[String: String]]
+        else { return [] }
+        return stored.compactMap { item in
+            guard let id = item["id"], let name = item["name"] else { return nil }
+            return StormifyPlaylistEntity(id: id, name: name)
+        }
+    }
+}
+
+struct SelectPlaylistIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Kies afspeellijst"
+    static var description = IntentDescription("Kies welke afspeellijst de widget toont.")
+
+    @Parameter(title: "Afspeellijst")
+    var playlist: StormifyPlaylistEntity?
+}
+
+struct StormifyPlaylistEntry: TimelineEntry {
+    let date: Date
+    let playlist: StormifyPlaylistEntity?
+    let artwork: Data?
+}
+
+struct StormifyPlaylistProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> StormifyPlaylistEntry {
+        StormifyPlaylistEntry(date: Date(), playlist: nil, artwork: nil)
+    }
+
+    func snapshot(for configuration: SelectPlaylistIntent, in context: Context) async -> StormifyPlaylistEntry {
+        makeEntry(configuration)
+    }
+
+    func timeline(for configuration: SelectPlaylistIntent, in context: Context) async -> Timeline<StormifyPlaylistEntry> {
+        Timeline(entries: [makeEntry(configuration)], policy: .never)
+    }
+
+    private func makeEntry(_ configuration: SelectPlaylistIntent) -> StormifyPlaylistEntry {
+        var artwork: Data?
+        if let id = configuration.playlist?.id,
+           let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: stormifyAppGroup) {
+            artwork = try? Data(contentsOf: dir.appendingPathComponent("art_\(id).jpg"))
+        }
+        return StormifyPlaylistEntry(date: Date(), playlist: configuration.playlist, artwork: artwork)
+    }
+}
+
+struct StormifyPlaylistView: View {
+    let entry: StormifyPlaylistEntry
+
+    var body: some View {
+        if let playlist = entry.playlist {
+            VStack(spacing: 8) {
+                if let data = entry.artwork, let image = UIImage(data: data) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 64, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                } else {
+                    Image(systemName: "music.note.list")
+                        .font(.system(size: 40))
+                        .foregroundStyle(stormifyAccent)
+                }
+                Text(playlist.name)
+                    .font(.caption)
+                    .fontWeight(.medium)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .widgetURL(URL(string: "stormify://playlist/\(playlist.id)"))
+        } else {
+            VStack(spacing: 8) {
+                Image(systemName: "music.note.list")
+                    .font(.system(size: 36))
+                    .foregroundStyle(stormifyAccent)
+                Text("Kies een afspeellijst")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+struct StormifyPlaylistWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "StormifyPlaylist", intent: SelectPlaylistIntent.self, provider: StormifyPlaylistProvider()) { entry in
+            StormifyPlaylistView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Stormify afspeellijst")
+        .description("Kies een afspeellijst; tik om af te spelen.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
 @main
 struct StormifyWidgetBundle: WidgetBundle {
     var body: some Widget {
         StormifyControlsWidget()
         StormifyPlayWidget()
         StormifyRecapWidget()
+        StormifyPlaylistWidget()
     }
 }

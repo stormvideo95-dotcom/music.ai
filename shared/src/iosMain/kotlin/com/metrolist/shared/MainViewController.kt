@@ -207,6 +207,26 @@ suspend fun shortcutListPlaylists(): List<PlaylistShortcutInfo> {
         .map { PlaylistShortcutInfo(it.id, it.name) }
 }
 
+/** A playlist exposed to the CarPlay/Home-screen widget, with a cover image URL. */
+data class PlaylistWidgetInfo(
+    val id: String,
+    val name: String,
+    val artworkUrl: String,
+)
+
+/** Lists local playlists with a cover (first song's thumbnail) for the playlist widget. */
+suspend fun shortcutPlaylistsForWidget(): List<PlaylistWidgetInfo> {
+    val database = IosShortcutBridge.database ?: return emptyList()
+    val playlists = database.dao().allPlaylists().first().take(24)
+    return playlists.map { playlist ->
+        val artwork =
+            runCatching {
+                database.dao().playlistSongs(playlist.id).first().firstOrNull()?.song?.thumbnailUrl.orEmpty()
+            }.getOrDefault("")
+        PlaylistWidgetInfo(playlist.id, playlist.name, artwork)
+    }
+}
+
 /** Loads and plays a local playlist chosen in Shortcuts. */
 fun shortcutPlayPlaylist(id: String) {
     val database = IosShortcutBridge.database ?: return

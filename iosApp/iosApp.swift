@@ -10,6 +10,7 @@ import Foundation
 import Sentry
 import Shared
 import SwiftUI
+import WidgetKit
 
 @main
 struct MetrolistApp: App {
@@ -60,6 +61,9 @@ private struct AppHostView: View {
             .onAppear {
                 syncSentryConsent()
             }
+            .task {
+                await refreshStormifyWidgetData()
+            }
             .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
                 syncSentryConsent()
             }
@@ -77,8 +81,41 @@ private struct AppHostView: View {
             }
     }
 
+    private func refreshStormifyWidgetData() async {
+        let group = "group.com.metrolist.MetrolistApp"
+        guard let defaults = UserDefaults(suiteName: group) else { return }
+        for attempt in 0 ..< 4 {
+            let playlists = (try? await MainViewControllerKt.shortcutPlaylistsForWidget()) ?? []
+            if playlists.isEmpty {
+                if attempt < 3 { try? await Task.sleep(nanoseconds: 2_000_000_000) }
+                continue
+            }
+            let stored = playlists.map { ["id": $0.id, "name": $0.name, "art": $0.artworkUrl] }
+            defaults.set(stored, forKey: "stormify_playlists")
+            if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
+                for item in playlists where !item.artworkUrl.isEmpty {
+                    let dest = dir.appendingPathComponent("art_\(item.id).jpg")
+                    if !FileManager.default.fileExists(atPath: dest.path),
+                       let url = URL(string: item.artworkUrl),
+                       let (data, _) = try? await URLSession.shared.data(from: url) {
+                        try? data.write(to: dest)
+                    }
+                }
+            }
+            WidgetCenter.shared.reloadAllTimelines()
+            return
+        }
+    }
+
     private func handleStormifyWidgetURL(_ url: URL) -> Bool {
-        guard url.scheme == "stormify", url.host == "action" else { return false }
+        guard url.scheme == "stormify" else { return false }
+        if url.host == "playlist" {
+            let id = url.lastPathComponent
+            guard !id.isEmpty, id != "playlist" else { return false }
+            MainViewControllerKt.shortcutPlayPlaylist(id: id)
+            return true
+        }
+        guard url.host == "action" else { return false }
         switch url.lastPathComponent {
         case "resume": MainViewControllerKt.shortcutResume()
         case "pause": MainViewControllerKt.shortcutPause()
