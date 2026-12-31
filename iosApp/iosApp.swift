@@ -219,9 +219,9 @@ struct ComposeView: UIViewControllerRepresentable {
 
 @available(iOS 16.0, *)
 struct StormifyResumeIntent: AppIntent {
-    static var title: LocalizedStringResource = "Hervat muziek"
-    static var description = IntentDescription("Hervat het afspelen in Stormify.")
-    static var openAppWhenRun = true
+    static let title: LocalizedStringResource = "Hervat muziek"
+    static let description = IntentDescription("Hervat het afspelen in Stormify.")
+    static let openAppWhenRun = true
 
     func perform() async throws -> some IntentResult {
         MainViewControllerKt.shortcutResume()
@@ -231,8 +231,8 @@ struct StormifyResumeIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct StormifyPauseIntent: AppIntent {
-    static var title: LocalizedStringResource = "Pauzeer muziek"
-    static var description = IntentDescription("Pauzeert het afspelen in Stormify.")
+    static let title: LocalizedStringResource = "Pauzeer muziek"
+    static let description = IntentDescription("Pauzeert het afspelen in Stormify.")
 
     func perform() async throws -> some IntentResult {
         MainViewControllerKt.shortcutPause()
@@ -242,8 +242,8 @@ struct StormifyPauseIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct StormifyPlayPauseIntent: AppIntent {
-    static var title: LocalizedStringResource = "Afspelen of pauzeren"
-    static var description = IntentDescription("Wisselt tussen afspelen en pauzeren in Stormify.")
+    static let title: LocalizedStringResource = "Afspelen of pauzeren"
+    static let description = IntentDescription("Wisselt tussen afspelen en pauzeren in Stormify.")
 
     func perform() async throws -> some IntentResult {
         MainViewControllerKt.shortcutTogglePlayPause()
@@ -253,8 +253,8 @@ struct StormifyPlayPauseIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct StormifyNextIntent: AppIntent {
-    static var title: LocalizedStringResource = "Volgende nummer"
-    static var description = IntentDescription("Springt naar het volgende nummer in Stormify.")
+    static let title: LocalizedStringResource = "Volgende nummer"
+    static let description = IntentDescription("Springt naar het volgende nummer in Stormify.")
 
     func perform() async throws -> some IntentResult {
         MainViewControllerKt.shortcutSkipNext()
@@ -264,8 +264,8 @@ struct StormifyNextIntent: AppIntent {
 
 @available(iOS 16.0, *)
 struct StormifyPreviousIntent: AppIntent {
-    static var title: LocalizedStringResource = "Vorige nummer"
-    static var description = IntentDescription("Springt naar het vorige nummer in Stormify.")
+    static let title: LocalizedStringResource = "Vorige nummer"
+    static let description = IntentDescription("Springt naar het vorige nummer in Stormify.")
 
     func perform() async throws -> some IntentResult {
         MainViewControllerKt.shortcutSkipPrevious()
@@ -304,9 +304,9 @@ struct StormifyPlaylistQuery: EntityQuery {
 
 @available(iOS 16.0, *)
 struct StormifyPlayPlaylistIntent: AppIntent {
-    static var title: LocalizedStringResource = "Speel afspeellijst"
-    static var description = IntentDescription("Start een gekozen afspeellijst in Stormify.")
-    static var openAppWhenRun = true
+    static let title: LocalizedStringResource = "Speel afspeellijst"
+    static let description = IntentDescription("Start een gekozen afspeellijst in Stormify.")
+    static let openAppWhenRun = true
 
     @Parameter(title: "Afspeellijst")
     var playlist: StormifyPlaylistEntity

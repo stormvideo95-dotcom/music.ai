@@ -123,8 +123,8 @@ struct StormifyPlaylistEntity: AppEntity, Identifiable {
     let id: String
     let name: String
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Afspeellijst"
-    static var defaultQuery = StormifyPlaylistWidgetQuery()
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Afspeellijst"
+    static let defaultQuery = StormifyPlaylistWidgetQuery()
 
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(title: "\(name)")
@@ -152,8 +152,8 @@ struct StormifyPlaylistWidgetQuery: EntityQuery {
 }
 
 struct SelectPlaylistIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Kies afspeellijst"
-    static var description = IntentDescription("Kies welke afspeellijst de widget toont.")
+    static let title: LocalizedStringResource = "Kies afspeellijst"
+    static let description = IntentDescription("Kies welke afspeellijst de widget toont.")
 
     @Parameter(title: "Afspeellijst")
     var playlist: StormifyPlaylistEntity?
