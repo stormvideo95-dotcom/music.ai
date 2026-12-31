@@ -67,12 +67,27 @@ private struct AppHostView: View {
                 statusBarHidden = (notification.object as? NSNumber)?.boolValue ?? false
             }
             .onOpenURL { url in
-                MainViewControllerKt.handleOpenUrl(url: url.absoluteString)
+                if !handleStormifyWidgetURL(url) {
+                    MainViewControllerKt.handleOpenUrl(url: url.absoluteString)
+                }
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 guard let url = activity.webpageURL else { return }
                 MainViewControllerKt.handleOpenUrl(url: url.absoluteString)
             }
+    }
+
+    private func handleStormifyWidgetURL(_ url: URL) -> Bool {
+        guard url.scheme == "stormify", url.host == "action" else { return false }
+        switch url.lastPathComponent {
+        case "resume": MainViewControllerKt.shortcutResume()
+        case "pause": MainViewControllerKt.shortcutPause()
+        case "playpause": MainViewControllerKt.shortcutTogglePlayPause()
+        case "next": MainViewControllerKt.shortcutSkipNext()
+        case "previous": MainViewControllerKt.shortcutSkipPrevious()
+        default: return false
+        }
+        return true
     }
 
     private func syncSentryConsent() {

@@ -200,6 +200,9 @@ private fun stormifyListToken(callback: String): String? {
 }
 
 internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
+    if (callback.startsWith("stormify://recap")) {
+        return MobileDeepLink.Destination(MobileRoute.Recap)
+    }
     stormifyListToken(callback)?.let { return MobileDeepLink.Destination(MobileRoute.SharedList(it)) }
     parseListenTogetherInvitation(callback)?.let { return MobileDeepLink.Destination(MobileRoute.ListenTogether(it)) }
     val uri = runCatching { Url(callback.replace("metrolist://", "https://app.metrolist/")) }.getOrNull()
